@@ -2363,6 +2363,9 @@ button.hist-photo:focus-visible{outline:2px solid var(--gold);outline-offset:2px
 .log-card .custom .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
 input::placeholder{color:var(--mut);opacity:1}
 .linkbtn:focus-visible{outline-color:var(--gold)}
+/* Eckiges Häkchen: Der runde Feldradius machte aus dem Fokusrahmen eine goldene Scheibe dahinter. */
+label.check input:not(.sw){border-radius:4px;outline-offset:3px}
+#auth-msg{scroll-margin:16px 0 calc(16px + env(safe-area-inset-bottom))}
 .log-search{flex:none;margin:0 16px 8px}
 .log-card .sheet-body{flex:1 1 auto;min-height:0;padding-top:4px}
 .log-part{flex:none;display:flex;flex-direction:column;gap:10px}

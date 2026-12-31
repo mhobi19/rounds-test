@@ -114,11 +114,15 @@
     if (!el) return;
     el.textContent = text || '';
     el.className = 'msg' + (ok ? ' ok' : '');
+    if (text && id === 'auth-msg') el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
 
   function humanError(e) {
     var m = (e && e.message) ? String(e.message) : String(e || 'Unbekannter Fehler');
     if (/invalid login credentials/i.test(m)) return 'E-Mail oder Passwort falsch.';
+    if (/email not confirmed/i.test(m)) return 'Bitte bestätige zuerst deine E-Mail über den Link, den wir dir geschickt haben.';
+    if (/email signups are disabled/i.test(m)) return 'Registrieren mit E-Mail ist gerade nicht möglich.';
+    if (/email logins are disabled/i.test(m)) return 'Anmelden mit E-Mail ist gerade nicht möglich.';
     if (/already registered|already been registered/i.test(m)) return 'Diese E-Mail ist schon registriert. Bitte anmelden.';
     if (/different from the old password/i.test(m)) return 'Das neue Passwort muss sich vom alten unterscheiden.';
     if (/password should be|weak password/i.test(m)) return 'Passwort zu schwach. Mindestens 8 Zeichen.';
@@ -2602,7 +2606,20 @@
       ls.sizeMl = Logic.categoryByKey(ls.category).defaultSize;
     }
     ls.custom = true; ls.presetKey = null; ls.name = name || '';
+    ls.typed = {};
     showPicked();
+  }
+
+  /* Artwechsel bei Eigenes: Unberührte Felder bekommen die Startwerte der neuen Art, Eingetipptes bleibt. */
+  function customCategory(key) {
+    var ls = state.log;
+    if (ls.category === key) return; // input und change melden denselben Wechsel
+    var typed = ls.typed || {};
+    ls.category = key;
+    if (!typed.abv) { ls.abv = Logic.presetsOf(key)[0].abv; $('log-abv').value = Logic.fmt(ls.abv); }
+    if (!typed.ml) { ls.sizeMl = Logic.categoryByKey(key).defaultSize; $('log-ml').value = ls.sizeMl; }
+    $('log-art-hint').hidden = key !== 'spirituose';
+    $('log-picked').outerHTML = Views.logPicked(ls);
   }
 
   /* ---------- Chat ---------- */
@@ -4593,6 +4610,7 @@
       if (!f) return;
       ls.category = f.category; ls.custom = f.custom; ls.presetKey = f.presetKey;
       ls.name = f.name; ls.abv = f.abv; ls.sizeMl = f.sizeMl;
+      ls.typed = { abv: true, ml: true }; // früher selbst eingetragen, bleibt beim Artwechsel
       showPicked();
     },
     'log-custom': function (t) { pickCustom(t.getAttribute('data-name')); },
@@ -5129,9 +5147,9 @@
       if (!ls || !ls.custom) return;
       var id = e.target.id;
       if (id === 'log-name') ls.name = e.target.value;
-      else if (id === 'log-abv') ls.abv = parseFloat(String(e.target.value).replace(',', '.'));
-      else if (id === 'log-ml') ls.sizeMl = parseInt(e.target.value, 10);
-      else if (id === 'log-cat') { ls.category = e.target.value; $('log-art-hint').hidden = ls.category !== 'spirituose'; }
+      else if (id === 'log-abv') { ls.abv = parseFloat(String(e.target.value).replace(',', '.')); ls.typed.abv = true; }
+      else if (id === 'log-ml') { ls.sizeMl = parseInt(e.target.value, 10); ls.typed.ml = true; }
+      else if (id === 'log-cat') customCategory(e.target.value);
       else return;
       updateLogUI();
     }

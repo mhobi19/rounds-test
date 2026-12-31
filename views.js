@@ -1581,6 +1581,12 @@
         '<span class="hit-t"><b>' + (q ? '„' + esc(q) + '“ selbst eintragen' : 'Eigenes eintragen') + '</b><small>Name, Alkohol und Menge frei wählen</small></span></button>';
   }
 
+  function logPicked(ls) {
+    var cat = Logic.categoryByKey(ls.category);
+    return '<button type="button" id="log-picked" data-action="log-change" style="--h:' + (CAT_HUE[cat.key] || 60) + '">' + drinkArt(cat.key) +
+      '<span class="hit-t"><b>' + esc(ls.custom ? 'Eigenes Getränk' : ls.name) + '</b><small>' + (ls.custom ? 'Name, Alkohol und Menge frei' : esc(cat.label) + ' · ' + fmt(ls.abv) + ' %') + '</small></span><span class="hit-abv">Ändern</span></button>';
+  }
+
   function logSheetView(ls, ctx) {
     var cat = currentCategory(ls), mode = logMode(ls);
     var off = function (m) { return mode === m ? '' : ' hidden'; };
@@ -1623,8 +1629,6 @@
 
     var ask = ls.geo && ls.geo.status === 'ask';
     var geoBox = '<div class="geo" id="log-geo">' + geoLine(ls.geo) + '</div>';
-    var picked = '<button type="button" id="log-picked" data-action="log-change" style="--h:' + (CAT_HUE[cat.key] || 60) + '">' + drinkArt(cat.key) +
-      '<span class="hit-t"><b>' + esc(ls.custom ? 'Eigenes Getränk' : ls.name) + '</b><small>' + (ls.custom ? 'Name, Alkohol und Menge frei' : esc(cat.label) + ' · ' + fmt(ls.abv) + ' %') + '</small></span><span class="hit-abv">Ändern</span></button>';
 
     /* Alle drei Teile stehen immer im Blatt, nur einer ist sichtbar. So bleibt das Suchfeld beim Tippen unberührt. */
     return '' +
@@ -1643,7 +1647,7 @@
             '<div class="hits" id="log-hits">' + logHits(ls) + '</div>' +
           '</div>' +
           '<div class="log-part" id="log-form"' + off('form') + '>' +
-            picked +
+            logPicked(ls) +
             body +
             '<div id="log-preview" aria-live="polite">' + logPreview(ls, ctx) + '</div>' +
             '<div id="log-photo">' + logPhoto(ls) + '</div>' +
@@ -1801,6 +1805,7 @@
     consentView: consentView,
     consentProg: consentProg,
     logPreview: logPreview,
+    logPicked: logPicked,
     logPhoto: logPhoto,
     geoLine: geoLine,
     logSaveDisabled: logSaveDisabled
