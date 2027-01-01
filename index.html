@@ -2063,6 +2063,8 @@ h1,h2,h3{letter-spacing:-.01em}
 .chip.on{background:var(--sel);color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold)}
 .chip.on small{color:var(--tx)}
 input[type=text],input[type=email],input[type=password],input[type=number],input[type=search],select,.chat-compose textarea,.song-search input{border:0;border-radius:12px;background:var(--fill);box-shadow:var(--press)}
+/* Fehler als Schatten statt Rahmen: nichts springt, der Fokusrahmen liegt außen darum */
+input[aria-invalid=true]:not([type=checkbox]){box-shadow:inset 0 0 0 1.5px var(--bad)}
 .sel select,.gsec.set .pk select:not(#group-select),.gsec.set .inline-form input{box-shadow:none}
 input:focus,select:focus{outline:2px solid var(--gold);outline-offset:0}
 .icon-btn:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
@@ -2415,7 +2417,7 @@ label.check input:not(.sw){border-radius:4px;outline-offset:3px}
 .hit-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .hit-t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hit-t small{font-size:12px;color:var(--mut)}
-.hit.own small{white-space:normal;overflow-wrap:anywhere}
+.hit.own small,.hit-t.full>*{white-space:normal;overflow-wrap:anywhere}
 .hit-abv{flex:none;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
 #log-picked{min-height:56px;border-radius:14px;background:linear-gradient(100deg,oklch(.32 .07 var(--h,60)),var(--s1) 70%)}
 #log-picked .hit-abv{color:var(--gold);font-weight:600}
