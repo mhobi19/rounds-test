@@ -12,7 +12,7 @@
   var reconnecting = false;
   var PHOTO_TTL_MS = 50 * 60 * 1000;
   var TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  var DRINK_COLS = 'id,user_id,category,name,abv,volume_ml,alcohol_g,points,points_raw,party_day,photo_path,lat,lng,created_at,streak_x,song_title,song_artist,song_url,song_art,song_start,song_len,boost_p,profiles!drinks_user_id_fkey(display_name),drink_flags(user_id)';
+  var DRINK_COLS = 'id,user_id,category,name,abv,volume_ml,alcohol_g,points,points_raw,party_day,photo_path,lat,lng,created_at,streak_x,song_title,song_artist,song_url,song_art,song_start,song_len,boost_p,edited_at,profiles!drinks_user_id_fkey(display_name),drink_flags(user_id)';
 
   var sb = null;
   var state = {
@@ -2659,15 +2659,17 @@
 
   function logCtx() {
     var gid = state.group.id;
+    var d = state.log && state.log.edit ? state.log.edit.drink : null;
+    var base = d ? Logic.editBase(state.drinks, d, state.today) : null;
     return {
       recent: state.log && state.log.recent ? state.log.recent : [],
       streak: {
         on: !!state.group.streak_on,
-        lastMs: Logic.lastDrinkMs(state.drinks, (state.pending || []).filter(function (i) { return i.groupId === gid; }), state.uid),
-        nowMs: Date.now()
+        lastMs: base ? base.lastMs : Logic.lastDrinkMs(state.drinks, (state.pending || []).filter(function (i) { return i.groupId === gid; }), state.uid),
+        nowMs: base ? base.nowMs : Date.now()
       },
-      usage: state.today,
-      boost: !!(window.RoundsExtras && window.RoundsExtras.boostActive(state, state.uid)),
+      usage: base ? base.usage : state.today,
+      boost: d ? Number(d.boost_p) > 0 : !!(window.RoundsExtras && window.RoundsExtras.boostActive(state, state.uid)),
       noCounters: state.health === 'off',
       limits: { points: state.group.daily_limit == null ? null : Number(state.group.daily_limit), grams: state.group.alcohol_limit_g == null ? null : Number(state.group.alcohol_limit_g) }
     };
@@ -2685,6 +2687,22 @@
     bindSheetViewport(true);
     startGeo();
     var ls = state.log;
+    loadToday().then(function () { if (state.log === ls) updateLogUI(); });
+  }
+
+  function feedDrink(id) {
+    return (state.drinks || []).concat(...Object.values((state.feed && state.feed.open) || {}).map(function (l) { return l || []; }))
+      .filter(function (d) { return d.id === id; })[0] || null;
+  }
+
+  function openEdit(id) {
+    var d = feedDrink(id), f = Logic.logFromRecent(d);
+    if (!f) { toast('Dieses Getränk lässt sich gerade nicht ändern.', 'bad'); return; }
+    if (!Logic.canEdit(d, state.uid, new Date())) { toast('Ändern geht nur am selben Abend, bis 6 Uhr morgens.', 'bad'); render(true); return; }
+    var ls = Object.assign({ edit: { drink: d, start: f }, step: 'form', browse: null, q: '', typed: { abv: true, ml: true }, saving: false, recent: loadRecent() }, f);
+    state.log = ls;
+    renderSheet('#log-picked');
+    bindSheetViewport(true);
     loadToday().then(function () { if (state.log === ls) updateLogUI(); });
   }
 
@@ -4246,6 +4264,39 @@
     }
   }
 
+  /* Ändern geht nur mit Netz: nie in die Warteschlange. Nochmal senden ist ungefährlich, der Server rechnet Gleiches nicht neu. */
+  async function saveEdit() {
+    var ls = state.log;
+    if (!ls || !ls.edit || Views.logSaveDisabled(ls)) return;
+    ls.saving = true;
+    var btn = $('log-save');
+    btn.disabled = true;
+    btn.textContent = 'Speichere…';
+    setMsg('log-msg', '');
+    try {
+      if (!sb || navigator.onLine === false || state.offline) throw new Error('offline');
+      var r = await withTimeout(sb.rpc('edit_drink', {
+        p_id: ls.edit.drink.id, p_category: ls.category, p_name: String(ls.name).trim(), p_abv: Number(ls.abv), p_volume_ml: Number(ls.sizeMl)
+      }), CONNECT_MS);
+      if (r.error) throw r.error;
+      var res = r.data || {};
+      if (state.log === ls) closeSheet();
+      toast('Geändert. Zählt jetzt ' + Logic.fmt(res.points) + (Number(res.points) === 1 ? ' Punkt' : ' Punkte') +
+        (res.capped ? ' (' + (res.reason === 'alkohol' ? 'Alkohol-Obergrenze' : 'Punkte-Limit') + ' erreicht).' : '.'), 'good');
+      await refreshGroupData(false);
+      if (state.group && !state.stale) loadOtherBoards(true).catch(function (e) { logError('Andere Zeiträume', e); });
+    } catch (e) {
+      logError('Getränk ändern', e);
+      var text = Logic.isNetworkError(e) ? 'Keine Verbindung. Deine Auswahl bleibt hier, bitte mit Netz nochmal speichern.' : humanError(e);
+      if (state.log !== ls) { toast(Logic.isNetworkError(e) ? 'Keine Verbindung. Bitte im Verlauf prüfen, ob die Änderung da ist.' : text, 'bad'); return; }
+      ls.saving = false;
+      var b = $('log-save');
+      if (b) { b.textContent = 'Änderung speichern'; updateSaveBtn(); }
+      setMsg('log-msg', text);
+      if ($('log-foot') && $('log-foot').hidden) toast(text, 'bad');
+    }
+  }
+
   /* ---------- Monatsrückblick ---------- */
   var WR_DUR = 7000;
   var wrLoop = { raf: 0, last: 0, elapsed: 0, held: false, downAt: 0, downX: 0, counting: 0 };
@@ -4886,6 +4937,8 @@
     'add-selfie': openSelfie,
     'remove-selfie': removeSelfie,
     'save-drink': saveDrink,
+    'save-edit': saveEdit,
+    'edit-drink': function (t) { if (!needsNet()) openEdit(t.getAttribute('data-id')); },
     'zoom': function (t) {
       var c = photoCache[t.getAttribute('data-path')];
       if (!c) { if (state.stale) toast('Das Foto braucht Netz.'); return; }
@@ -5092,8 +5145,8 @@
     },
     'delete': async function (t) {
       if (needsNet()) return;
-      var path = t.getAttribute('data-path'), id = t.getAttribute('data-id');
-      if (await ask({ title: 'Getränk löschen?', text: 'Der Eintrag wird endgültig entfernt.', ok: 'Löschen', danger: true }) === null) return;
+      var path = t.getAttribute('data-path'), id = t.getAttribute('data-id'), d = feedDrink(id);
+      if (await ask({ title: 'Getränk löschen?', text: (d ? Logic.drinkLabel(d) : 'Der Eintrag') + ' wird endgültig entfernt.', ok: 'Löschen', danger: true }) === null) return;
       var r = await rpcAndRefresh('delete_drink', { p_id: id }, 'Gelöscht.');
       if (r && path) {
         sb.storage.from(BUCKET).remove([path]).then(function (x) { if (x.error) logError('Foto löschen', x.error); });

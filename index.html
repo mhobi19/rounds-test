@@ -1514,9 +1514,11 @@ select option,select optgroup{background-color:var(--win-solid);color:var(--tx)}
 /* Fenster */
 .sheet{background:rgba(3,3,10,.56)}
 .consent{background:rgba(3,3,10,.6)}
-.sheet-card,.consent-card,.toast,.tut-card{
+.toast,.tut-card{
   background:var(--glass-win);
   -webkit-backdrop-filter:var(--win-blur);backdrop-filter:var(--win-blur);
+}
+.sheet-card,.consent-card,.toast,.tut-card{
   border:1px solid var(--glassline);
   box-shadow:0 -20px 60px var(--shade),inset 0 1px 0 var(--glass-edge)}
 .sheet-card{border-bottom:0}
@@ -1525,10 +1527,10 @@ select option,select optgroup{background-color:var(--win-solid);color:var(--tx)}
 
 /* Ohne Weichzeichner oder mit reduzierter Transparenz: deckend, aber neutral */
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  .sheet-card,.consent-card,.toast,.tut-card{background:var(--win-solid)}
+  .toast,.tut-card{background:var(--win-solid)}
 }
 @media (prefers-reduced-transparency:reduce){
-  .sheet-card,.consent-card,.toast,.tut-card{background:var(--win-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .toast,.tut-card{background:var(--win-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 /*D38END*/
 /*D39START*/
@@ -1633,7 +1635,7 @@ label.setting{flex-direction:row;align-items:center;justify-content:space-betwee
 }
 /* D43: helle Karte, warme Fenster, runde Auswahlfelder */
 :root{--fld-bx:oklch(.28 .07 11);--edge-bx:oklch(.78 .12 78/.38)}
-.sheet-card,.consent-card,.ask{background:var(--win-bx);border:1px solid var(--edge-bx);-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur)}
+.sheet-card,.consent-card,.ask{background:var(--win-bx);border:1px solid var(--edge-bx)}
 .sheet-card{border-bottom:0;border-radius:26px 26px 0 0}
 .sheet-card::before{background:var(--gold)}
 .sheet-card .cr-next{background:radial-gradient(120% 130% at 15% 0%,oklch(.46 .13 14),oklch(.27 .08 11) 70%);border:1px solid var(--gold)}
@@ -1720,8 +1722,7 @@ label.setting{flex-direction:row;align-items:center;justify-content:space-betwee
   --btn-bg:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.08));
   --knob:linear-gradient(180deg,rgba(255,255,255,.27),rgba(255,255,255,.16));
   --well:rgba(12,5,8,.42);
-  --bar:linear-gradient(180deg,rgba(82,49,56,.62),rgba(48,27,33,.7));
-  --bar-blur:blur(28px) saturate(1.7);
+  --bar:linear-gradient(180deg,rgba(57,29,34,.98),rgba(45,20,25,.98));
   --gold-bg:linear-gradient(180deg,#f3cb7a,#dd9c42);--gold-soft:#e3cfa9;
   /* Auswahlton */
   --sel:rgba(240,184,90,.17);
@@ -1732,7 +1733,7 @@ label.setting{flex-direction:row;align-items:center;justify-content:space-betwee
   --drop-2:0 2px 4px rgba(0,0,0,.3),0 14px 30px -8px rgba(0,0,0,.62);
   --drop-3:0 2px 6px rgba(0,0,0,.34),0 16px 36px -6px rgba(0,0,0,.72);
   --drop-hi:0 2px 4px rgba(0,0,0,.4),0 16px 32px -10px rgba(0,0,0,.75),0 10px 36px -8px rgba(146,41,64,.4);
-  --win-bx:linear-gradient(180deg,rgba(84,27,39,.82),rgba(50,15,23,.88) 38%,rgba(31,11,16,.93));
+  --win-bx:linear-gradient(180deg,#551a27,#310d16 38%,#1f090e);
   --s1:#2b1a1e;--s2:#38262b;--float:#37262b;
   --mut:#c3b7b9;
   --line:rgba(255,255,255,.09);--line-hi:rgba(255,255,255,.16);
@@ -1750,9 +1751,9 @@ label.setting{flex-direction:row;align-items:center;justify-content:space-betwee
     --knob:linear-gradient(180deg,oklch(1 0 0/.27),oklch(1 0 0/.16));
     --well:oklch(.12 .02 8/.42);
     --drop-hi:0 2px 4px oklch(0 0 0/.4),0 16px 32px -10px oklch(0 0 0/.75),0 10px 36px -8px oklch(.45 .14 12/.4);
-    --bar:linear-gradient(180deg,oklch(.36 .05 8/.62),oklch(.25 .04 8/.7));
+    --bar:linear-gradient(180deg,oklch(.27 .045 8/.98),oklch(.23 .04 8/.98));
     --gold-bg:linear-gradient(180deg,oklch(.86 .11 84),oklch(.74 .13 72));--gold-soft:oklch(.86 .055 82);
-    --win-bx:linear-gradient(180deg,oklch(.34 .1 12/.82),oklch(.24 .07 10/.88) 38%,oklch(.18 .04 8/.93));
+    --win-bx:linear-gradient(180deg,oklch(.315 .088 10),oklch(.223 .059 8) 38%,oklch(.178 .039 8));
     --s1:oklch(.245 .032 8);--s2:oklch(.295 .035 8);--float:oklch(.3 .027 6);
     --mut:oklch(.8 .018 6);
     --glass:oklch(.245 .032 8);--glass-2:oklch(.295 .035 8);
@@ -1802,9 +1803,7 @@ h1,h2,h3{letter-spacing:-.01em}
 .tabs,.tabs.adm{left:12px;right:12px;bottom:max(12px,calc(env(safe-area-inset-bottom) - 10px));height:auto;max-width:536px;margin:0 auto;padding:0;
   display:flex;align-items:center;gap:10px;background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
 .tabbar{position:relative;isolation:isolate;flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:62px;padding:4px;border-radius:31px;pointer-events:auto;
-  background:var(--bar);-webkit-backdrop-filter:var(--bar-blur);backdrop-filter:var(--bar-blur);box-shadow:var(--edge),var(--drop-3)}
-/* Über der hellen Karte dichter, sonst ist der goldene Text nicht lesbar */
-#screen-app:has(#view.flush) .tabbar{background:linear-gradient(180deg,rgba(57,29,34,.92),rgba(45,20,25,.94));background:linear-gradient(180deg,oklch(.27 .045 8/.92),oklch(.23 .04 8/.94))}
+  background:var(--bar);-webkit-backdrop-filter:blur(28px) saturate(1.7);backdrop-filter:blur(28px) saturate(1.7);box-shadow:var(--edge),var(--drop-3)}
 .tabbar button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:0;border:0;border-radius:27px;
   background:transparent;color:var(--tx);font-size:10px;font-weight:600;cursor:pointer;transition:color .2s,transform .18s cubic-bezier(.3,1.5,.5,1)}
 .tabbar button .ic{width:23px;height:23px;--sw:2}
@@ -1978,6 +1977,7 @@ h1,h2,h3{letter-spacing:-.01em}
 .post .shot-btn::after{top:0;height:auto;border-radius:inherit;background:none;box-shadow:var(--edge)}
 .post .post-body{padding:10px 8px 12px 16px;gap:6px}
 .post .post-drink b{font-size:16px}
+.post .acts{gap:8px}
 .post .acts .icon-btn{width:44px;height:44px;border-radius:50%}
 .post.pending .shot-btn{aspect-ratio:4/3}
 .shot-off{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:14px}
@@ -2110,7 +2110,7 @@ input:focus,select:focus{outline:2px solid var(--gold);outline-offset:0}
 .sk-hero,.sk-photo,.sk-tabs{box-shadow:var(--edge)}
 
 /* Night Memories, Sammlung, Jahresrückblick: gleiches Fenster. stories.css bleibt unberührt, daher hier mit body davor */
-body .rs-dialog{background:var(--win-bx),var(--win-solid)}
+body .rs-dialog{background:var(--win-bx)}
 body .rs-head{background:transparent;border-bottom-color:var(--sep)}
 body .rs-dialog input:not([type=checkbox]),body .rs-dialog select{border:0;background:var(--fill);box-shadow:var(--press)}
 body .rs-btn{border:0;font-weight:600;background:var(--btn-bg);box-shadow:var(--edge),var(--drop-1)}
@@ -2206,12 +2206,12 @@ button.hist-photo:focus-visible{outline:2px solid var(--gold);outline-offset:2px
 
 /* Ohne Weichzeichner oder mit weniger Transparenz */
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  :root{--bar:#3a252b;--bar-blur:none;--win-bx:linear-gradient(180deg,#4a1a26,#2f1119 38%,#1f0d12)}
+  :root{--bar:#3a252b}
 }
 @media (prefers-reduced-transparency:reduce){
-  :root{--bar:#3a252b;--bar-blur:none;--win-bx:linear-gradient(180deg,#4a1a26,#2f1119 38%,#1f0d12);
+  :root{--bar:#3a252b;
     --card:linear-gradient(180deg,#3c292d,#2a1a1d);--card-hi:linear-gradient(180deg,#6b2c38,#3d151d);--sel:#502d24}
-  #screen-app:has(#view.flush) .tabbar{background:var(--bar)}
+  .tabbar{-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media (prefers-reduced-motion:reduce){
   .tabbar button,.tabs .plus,.tabs .tab-indicator,.tabs.adm .tab-indicator,.gban-menu,.pod,.hist-photo,.push-help summary .go{transition:none}
