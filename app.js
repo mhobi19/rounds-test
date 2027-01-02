@@ -959,7 +959,15 @@
           }
           else if (/could not find the function|schema cache|PGRST20/i.test(String((e && e.message) || '') + String((e && e.code) || ''))) {
             logError('Zähler-Warteschlange: Datenbank-Update fehlt (migration_paket15.sql)', e); stop = true;
-          } else { logError('Zähler-Warteschlange: abgelehnt', e); done[item.id] = true; }
+          } else if (Logic.refused(e)) {
+            logError('Zähler-Warteschlange: abgelehnt', e);
+            done[item.id] = true;
+            if (item.path) removePhoto(item.path);
+            toast('Ein wartender Zähler wurde abgelehnt. ' + humanError(e), 'bad', 6000);
+          } else { // zum Beispiel 429 oder abgelaufene Anmeldung: behalten und später nochmal
+            logError('Zähler-Warteschlange: wartet weiter', e);
+            faultedAt[item.id] = Date.now(); stop = true;
+          }
         }
       }
       // Konto gewechselt: Die Liste gehört jetzt jemand anderem. Schon Gesendetes erkennt der Server später an der ID.
@@ -976,6 +984,10 @@
     }
   }
 
+  function removePhoto(path) {
+    sb.storage.from(BUCKET).remove([path]).then(function (x) { if (x.error) logError('Foto aufräumen', x.error); });
+  }
+
   async function addCounter(kind, file) {
     var cs = state.cs;
     if (!cs || cs.busy || !state.group || !Logic.counterDef(kind)) return;
@@ -985,6 +997,7 @@
     if (file && offline) { toast(Logic.netText(state, 'Fotos brauchen Netz. Zähl ohne Foto oder versuch es später.', 'Server gerade nicht erreichbar. Zähl ohne Foto oder versuch es später.'), 'bad', 5000); return; }
     cs.busy = true; cs.error = null;
     renderCounters();
+    var uploaded = false;
     try {
       if (offline) throw Logic.offlineError(state);
       await readSession(); // Anmeldedienst gestört: gilt wie kein Netz, sonst käme eine Ablehnung
@@ -993,6 +1006,7 @@
         item.path = gid + '/' + state.uid + '/' + uuid() + '.jpg';
         var up = await sb.storage.from(BUCKET).upload(item.path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' });
         if (up.error && String(up.error.statusCode) !== '409' && !/already exists|duplicate/i.test(String(up.error.message))) throw up.error;
+        uploaded = true;
       }
       var r = await sb.rpc('log_counter', counterArgs(item));
       if (r.error) throw Logic.answerError(r);
@@ -1004,7 +1018,8 @@
       else toast('Gezählt.', null, 1500);
       refreshGroupData(true);
     } catch (e) {
-      if (Logic.canWait(e) && !file) {
+      // Foto schon oben: mit derselben ID warten. Ein neuer Versuch von Hand würde doppelt zählen.
+      if (Logic.canWait(e) && (!file || uploaded)) {
         if (Logic.serverFault(e)) logError('Zähler speichern', e);
         try {
           var q = readCounterQueue(); q.push(item); writeCounterQueue(q);
@@ -1017,8 +1032,7 @@
         }
       } else {
         logError('Zähler speichern', e);
-        // Nach einem 5xx kann der Zähler samt Foto schon gespeichert sein.
-        if (item.path && !Logic.serverFault(e)) sb.storage.from(BUCKET).remove([item.path]).then(function (x) { if (x.error) logError('Foto aufräumen', x.error); });
+        if (item.path && !Logic.serverFault(e)) removePhoto(item.path);
         toast(Logic.isNetworkError(e) ? 'Foto konnte nicht gesendet werden. ' + Logic.netText({ server: Logic.serverAnswered(e) }, 'Kein Netz.') : humanError(e), 'bad', 4200);
       }
     } finally {
@@ -1037,8 +1051,9 @@
     var ri = -1;
     for (var j = 0; j < cs.rows.length; j++) { if (cs.rows[j].kind === kind) { ri = j; break; } }
     if (qi >= 0) {
-      q.splice(qi, 1);
+      var gone = q.splice(qi, 1)[0];
       try { writeCounterQueue(q); } catch (e) { logError('Zähler zurücknehmen', e); toast('Konnte nicht zurückgenommen werden.', 'bad'); return; }
+      if (gone.path) removePhoto(gone.path);
       if (ri >= 0) cs.rows.splice(ri, 1);
       renderCounters();
       return;
@@ -1381,7 +1396,7 @@
     }
     hideConsent();
     render(true);
-    if (window.RoundsTutorial && state.group && state.tab === 'rank' && state.rankMode !== 'stats') window.RoundsTutorial.maybeStart(state.uid);
+    maybeTutorial();
     maybeNotes();
     if (p.usage === 'off') {
       var r = await sb.rpc('forget_usage');
@@ -1451,7 +1466,7 @@
   async function refreshGroupData(soft, keep) {
     askConsent();
     if (state.offline) return;
-    if (!state.group) { render(false); return; }
+    if (!state.group) { render(false); maybeTutorial(); return; }
     var token = ++state.loadToken;
     var gid = state.group.id, uid = state.uid, period = state.period;
     var now = new Date();
@@ -1474,13 +1489,14 @@
         sb.from('drinks').select('points,alcohol_g,party_day,user_id').eq('group_id', gid).eq('user_id', state.uid).eq('party_day', day),
         sb.rpc('group_ranks', { p_group: gid }),
         sb.rpc('group_extras', { p_group: gid }),
-        sb.from('drinks').select('alcohol_g,created_at').eq('user_id', state.uid).gte('created_at', new Date(Date.now() - 86400000).toISOString())
+        sb.from('drinks').select('alcohol_g,created_at').eq('user_id', state.uid).gte('created_at', new Date(Date.now() - 86400000).toISOString()),
+        sb.from('counters').select('points').eq('group_id', gid).eq('user_id', state.uid).eq('party_day', day)
       ]);
       for (var i = 0; i < 5; i++) { if (res[i].error) throw Logic.answerError(res[i]); }
       if (token !== state.loadToken || !state.group || state.group.id !== gid) return;
       if (!(res[0].data || []).some(function (m) { return m.user_id === uid; })) { await leftGroup(gid); return; }
       var first = state.loadedGroup !== gid, wasStale = state.stale;
-      if (first) { var old = readStand(gid); state.boards = old ? old.boards : {}; }
+      if (first) { var old = readStand(gid); state.boards = old ? old.boards : {}; state.today = (old && old.today) || { points: 0, grams: 0, count: 0 }; }
       state.loadedGroup = gid;
       state.loadedAt = now.getTime();
       state.stale = false;
@@ -1488,7 +1504,8 @@
       state.drinks = res[1].data || [];
       state.boards[period] = { from: Logic.periodStart(period, now), at: now.getTime(), rows: res[2].data || [] };
       state.mapDrinks = res[3].data || [];
-      setToday(res[4].data, day);
+      if (res[8].error) logError('Zähler-Punkte laden', res[8].error);
+      setToday(res[4].data, day, res[8].data);
       settleSent(state.drinks);
       saveStand();
       state.ranks = {};
@@ -1504,7 +1521,7 @@
       loadFeedDays(gid).catch(function (e) { logError('Verlauf: ältere Abende', e); });
       render((!!soft || !!keep) && !first);
       checkUnread().catch(function (e) { logError('Chat: ungelesen', e); });
-      if (window.RoundsTutorial && state.tab === 'rank' && state.rankMode !== 'stats') window.RoundsTutorial.maybeStart(state.uid);
+      maybeTutorial();
       if (state.tab === 'rank' && !state.consent) maybeNotes();
       if (state.rankMode === 'stats' && !soft) loadStats();
       if (state.tab === 'feed' && state.feedMode === 'gallery' && !soft) loadGallery();
@@ -1531,8 +1548,11 @@
     if (before !== null && after !== null) $('view').scrollTop += after - before;
   }
 
-  function setToday(rows, day) {
+  /* Ohne counters (nicht geladen) bleibt die letzte Zahl desselben Abends stehen. */
+  function setToday(rows, day, counters) {
+    var old = state.today.day === day ? state.today.extra || 0 : 0;
     state.today = Logic.usageToday(rows || [], state.uid, day);
+    state.today.extra = counters ? Logic.countersPoints(counters) : old;
     state.today.day = day;
   }
 
@@ -2022,6 +2042,15 @@
   }
 
   var NOTES_KEY = 'rounds_notes_v';
+  /* Direkt nach der Anmeldung, auch ohne Gruppe. Wer neu ist, braucht keine alten Neuigkeiten. */
+  function maybeTutorial() {
+    var T = window.RoundsTutorial;
+    if (!T || !state.uid || state.tab !== 'rank' || state.rankMode === 'stats' || T.isDone(state.uid)) return;
+    try { if (window.RoundsNotes) localStorage.setItem(NOTES_KEY, String(window.RoundsNotes.latest())); }
+    catch (e) { logError('Neuigkeiten merken', e); }
+    T.maybeStart(state.uid);
+  }
+
   /* Einmal nach einem Update zeigen, aber nie über etwas anderes. */
   function maybeNotes() {
     var N = window.RoundsNotes;
@@ -4732,11 +4761,16 @@
         sb.from('drinks').select('category,name,points,party_day,created_at,streak_x,drink_flags(user_id)')
           .eq('group_id', gid).eq('user_id', state.uid).gte('party_day', win.from).lt('party_day', win.to)
           .order('created_at', { ascending: true }).limit(3000),
-        sb.rpc('month_board', { p_group: gid, p_from: win.from, p_to: win.to })
+        sb.rpc('month_board', { p_group: gid, p_from: win.from, p_to: win.to }),
+        sb.from('group_members').select('user_id').eq('group_id', gid)
       ]);
       if (rs[0].error) throw rs[0].error;
+      if (rs[2].error) throw rs[2].error;
+      // Ab wann ein Zweifel zählt, hängt an der Mitgliederzahl. state.members kann noch leer sein.
+      var members = (rs[2].data || []).length;
+      if (!members) throw new Error('Mitgliederzahl fehlt');
       if (state.wr !== wr) return;
-      wr.data = Logic.computeWrapped(rs[0].data || [], (state.members || []).length || 1);
+      wr.data = Logic.computeWrapped(rs[0].data || [], members);
       if (rs[1].error) logError('Rückblick: Platz', rs[1].error);
       else {
         var mr = Logic.myRank(Logic.rankRows(rs[1].data || []), state.uid);

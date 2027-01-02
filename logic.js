@@ -763,6 +763,10 @@
     return { category: best.key, name: name, count: best.n };
   }
 
+  function countersPoints(rows) {
+    return round1((rows || []).reduce(function (sum, r) { return sum + (Number(r.points) || 0); }, 0));
+  }
+
   function myRank(rows, uid) {
     for (var i = 0; i < (rows || []).length; i++) {
       if (rows[i].user_id === uid) return { rank: rows[i].rank, total: rows.length, points: rows[i].points };
@@ -786,6 +790,12 @@
 
   /* Kein Netz oder Server gestört: Eintrag behalten und später nochmal senden. */
   function canWait(e) { return isNetworkError(e) || serverFault(e); }
+
+  /* Hat die Datenbank den Eintrag selbst abgelehnt? 42501 heißt meist: Anmeldung gerade ungültig. */
+  function refused(e) {
+    var code = String((e && e.code) || '');
+    return /^[0-9A-Z]{5}$/.test(code) && code !== '42501';
+  }
 
   /* Kam eine Antwort? Nur für die Texte, das Verhalten richtet sich nach isNetworkError. */
   function serverAnswered(e) {
@@ -843,7 +853,7 @@
         return { user_id: m.user_id, role: m.role, profiles: personName(m) };
       }),
       boards: boards,
-      today: s.today && s.today.day ? { day: s.today.day, points: Number(s.today.points) || 0, grams: Number(s.today.grams) || 0, count: Number(s.today.count) || 0 } : null,
+      today: s.today && s.today.day ? { day: s.today.day, points: Number(s.today.points) || 0, grams: Number(s.today.grams) || 0, count: Number(s.today.count) || 0, extra: Number(s.today.extra) || 0 } : null,
       days: asList(s.days).filter(function (x) { return x && x.day && x.n > 0; }).map(function (x) { return { day: x.day, n: x.n }; })
     };
   }
@@ -1444,7 +1454,7 @@
     counterDef: counterDef,
     countersSummary: countersSummary,
     isNetworkError: isNetworkError,
-    serverFault: serverFault, canWait: canWait,
+    serverFault: serverFault, canWait: canWait, countersPoints: countersPoints, refused: refused,
     serverAnswered: serverAnswered,
     answerError: answerError,
     serverDown: serverDown,

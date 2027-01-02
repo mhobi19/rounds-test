@@ -184,7 +184,7 @@
           '<h2>Neue Gruppe</h2>' +
           '<p class="muted">Du wirst Admin und bekommst einen Einladungscode für deine Freunde.</p>' +
           '<form id="create-form" class="inline-form" novalidate>' +
-            '<input name="name" type="text" maxlength="40" placeholder="z. B. Mallorca 2027" aria-label="Gruppenname">' +
+            '<input name="name" type="text" maxlength="40" placeholder="Mallorca 2027" aria-label="Gruppenname">' +
             '<button class="btn primary" type="submit">Erstellen</button>' +
           '</form>' +
         '</div>' +
@@ -256,6 +256,7 @@
       '<div class="card-title">Dein Abend</div>' +
       '<div class="tonight-body">' + ring(t.points, lp) + '<div class="tonight-side">' + alc + cnt + '</div></div>' +
       (n ? '<p class="tiny muted">Ohne ' + n + (n === 1 ? ' wartendes Getränk.' : ' wartende Getränke.') + '</p>' : '') +
+      (t.extra > 0 ? '<p class="tiny muted">Dazu ' + Logic.points(t.extra) + ' aus Zählern, nur in der Rangliste.</p>' : '') +
       urgencyNotes(t, lp, lg) +
       '<div class="t-links">' + heimwegLink(state) +
       (t.count > 0 ? '<button type="button" class="linkbtn" data-action="open-abend">' + icon('share') + 'Abend-Karte</button>' : '') + '</div>' +
@@ -1180,6 +1181,24 @@
     return gsheet('Shop', html);
   }
 
+  /* Beispiele kommen aus derselben Rechnung wie die echten Punkte. */
+  function pointsHelp() {
+    function row(label, abv, ml, key, how) {
+      var c = Logic.categoryByKey(key);
+      return '<li><span>' + label + '<small>' + how + '</small></span><b>' + fmt(Logic.pointsRaw(abv, ml, c.refMl, key)) + '</b></li>';
+    }
+    function calc(label, abv, ml, key) {
+      return row(label, abv, ml, key, fmt(abv) + ' ÷ 5 × ' + ml + ' ÷ ' + Logic.categoryByKey(key).refMl);
+    }
+    return '<div class="pts-help"><p class="tiny muted">Alkohol in Prozent ÷ 5 × Menge ÷ Standardmenge, beides in ml, auf 0,1 gerundet.</p><ul>' +
+      calc('Wein 0,2 l', 12, 200, 'wein') + calc('Vodka 4 cl', 40, 40, 'spirituose') + calc('Cocktail 0,3 l', 10, 300, 'cocktail') +
+      calc('Radler 0,5 l', 2.5, 500, 'radler') + '</ul>' +
+      '<p class="tiny muted">Die Standardmenge steht für jede Art fest. Bei Radler ist sie absichtlich groß, deshalb gibt es dort wenig Punkte.</p>' +
+      '<p class="tiny muted">Bier zählt nach Glasgröße, hier mit 5 %:</p><ul>' +
+      [[200, '0,2 l'], [330, '0,33 l'], [500, '0,5 l'], [1000, '1 l']].map(function (x) { return row('Bier ' + x[1], 5, x[0], 'bier', ''); }).join('') + '</ul>' +
+      '<p class="tiny muted">Zigarette und Snus geben je 0,1, höchstens 2 Punkte pro Abend. Mit Streak-Bonus zählen schnelle Folgegetränke mehr. Ab Limit geben Getränke keine Punkte mehr. Der Abend wechselt um 6 Uhr morgens.</p></div>';
+  }
+
   function groupSheetView(kind, state) {
     var g = state.group;
     if (!g) return '';
@@ -1244,7 +1263,7 @@
             '<button class="btn" type="submit">Ändern</button>' +
           '</form></div></section>' +
         '<section class="gsec set"><h3>Dieses Gerät</h3><div class="igroup">' +
-            '<label class="setting">Kamera<select data-pref="camera"><option value="auto"' + (prefs.camera === 'system' ? '' : ' selected') + '>Live-Kamera in der App</option><option value="system"' + (prefs.camera === 'system' ? ' selected' : '') + '>Systemkamera, ohne Abfrage</option></select></label>' +
+            '<label class="setting">Kamera<select data-pref="camera"><option value="auto"' + (prefs.camera === 'system' ? '' : ' selected') + '>Live-Kamera</option><option value="system"' + (prefs.camera === 'system' ? ' selected' : '') + '>Systemkamera</option></select></label>' +
             sw('Ton beim Loggen', 'data-pref="sound" data-on="on" data-off="off"', prefs.sound !== 'off') +
             sw('Songs bei Fotos abspielen', 'data-pref="songs" data-on="on" data-off="off"', prefs.songs !== 'off') +
             (state.usage ? sw('Nutzung erfassen', 'id="usage-switch"', state.usage === 'on') : '') +
@@ -1287,7 +1306,7 @@
       var canInstall = state.installMode && state.installMode !== 'none';
       return gsheet('Erklärungen',
         '<button type="button" class="btn wide" data-action="tutorial-start">Tutorial abspielen</button>' +
-        '<details class="fold" open><summary>So zählen die Punkte</summary>' + '<p class="tiny muted">Alkoholgehalt geteilt durch 5, pro Standardportion: Wein 0,2 l = 2,4, Vodka 4 cl = 3,5, Radler 0,5 l = 0,1. Bier zählt nach Glasgröße: 0,33 l = 1, 0,5 l = 2 (bei 5 %). Zigarette und Snus geben je 0,1, höchstens 2 Punkte pro Abend. Mit Streak-Bonus zählen schnelle Folgegetränke mehr. Ab Limit gibt es keine Punkte mehr. Der Abend wechselt um 6 Uhr morgens.</p>' + '</details>' +
+        '<details class="fold" open><summary>So zählen die Punkte</summary>' + pointsHelp() + '</details>' +
         '<details class="fold"><summary>Streak-Bonus</summary>' + '<p class="tiny muted">Der Streak-Bonus ist <b>' + (streakOn ? 'an' : 'aus') + '</b>. Je kürzer der Abstand zum vorigen Getränk, desto mehr Punkte: bis 20 Min. ×1,3, bis 45 Min. ×1,2, bis 90 Min. ×1,1, danach ×1,0. Der Aufschlag gilt auf die Punkte des Getränks, schnelle Spirituosen bringen also mehr als Bier. Getränke unter 1 Punkt zählen dafür nicht. Punkte-Limit und Alkohol-Obergrenze gelten weiter.</p>' + '</details>' +
         (canInstall ? '<details class="fold"><summary>Als App installieren</summary>' + installSteps(state.installMode) + '</details>' : '') +
         '<p class="tiny muted center">Trinkt verantwortungsvoll. Im Notfall: 112.</p>' +

@@ -2,6 +2,12 @@
 (function (root) {
   'use strict';
   var LIST = [
+    { v: 92, date: '2. Januar', title: 'Zahlen, die passen', items: [
+      '„Dein Abend“ nennt jetzt auch die Punkte aus Zählern. So passt er zur Rangliste.',
+      'Zähler mit Foto zählen nach einer Störung nicht mehr doppelt. Wartende Zähler verschwinden nicht mehr ohne Hinweis.',
+      'Die Einführung startet direkt nach der Anmeldung.',
+      'Unter Erklärungen kannst du die Punkte nachrechnen.',
+      'Auf kleinen Handys werden weniger Texte abgeschnitten.'] },
     { v: 91, date: '2. Januar', title: 'Nichts geht verloren', items: [
       'Ist der Server gestört, warten Getränke und Zähler auf deinem Gerät. Rounds sendet sie von selbst, sobald er wieder antwortet.',
       'Zähler mit Foto brauchen weiterhin eine Verbindung. Ohne Foto geht es immer.'] },
